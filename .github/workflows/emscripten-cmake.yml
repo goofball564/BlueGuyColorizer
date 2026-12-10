@@ -31,11 +31,11 @@ jobs:
       #run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
 
     - name: Build1
-      run: emcmake cmake -S . -B ${{github.workspace}}/github-build-web
+      run: emcmake cmake -S . -B ${{github.workspace}}/build-web
 
     - name: Build2
       # Build your program with the given configuration
-      run: cmake --build ${{github.workspace}}/github-build-web #--config ${{env.BUILD_TYPE}}
+      run: cmake --build ${{github.workspace}}/build-web #--config ${{env.BUILD_TYPE}}
 
     #- name: Test
       #working-directory: ${{github.workspace}}/github-build
@@ -43,3 +43,10 @@ jobs:
       # See https://cmake.org/cmake/help/latest/manual/ctest.1.html for more detail
       #run: ctest -C ${{env.BUILD_TYPE}}
 
+
+    - uses: actions/checkout@v6
+    - name: Deploy
+      uses: cloudflare/wrangler-action@v4
+      with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  
