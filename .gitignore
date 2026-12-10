@@ -15,4 +15,5 @@ CMakeUserPresets.json
 *~
 .DS_Store
 
+# Wrangler cache folder so I don't dox myself
 /.wrangler/
