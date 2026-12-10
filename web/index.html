@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueGuy Colorizer</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1f24; }
+  #canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  #hex {
+    position: absolute; left: -9999px; box-sizing: border-box; margin: 0;
+    padding: 0 10px; border: 1px solid #3a3d46; border-radius: 6px; outline: none;
+    background: #1a1b20; color: #e8e9ed; caret-color: #5a93f5;
+    font: 15px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: 0.04em; text-transform: none;
+  }
+  #hex:focus { border-color: #3d7ef0; box-shadow: 0 0 0 2px rgba(61, 126, 240, 0.3); }
+  #hex.invalid { border-color: #e5484d; box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.3); }
+  #hex::selection { background: rgba(61, 126, 240, 0.5); }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script>var Module = { canvas: document.getElementById('canvas') };</script>
+<script src="blueguy.js"></script>
+</body>
+</html>

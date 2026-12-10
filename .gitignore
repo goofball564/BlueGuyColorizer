@@ -1,0 +1,16 @@
+# CMake build trees (native and Emscripten)
+/build/
+/build-web/
+/build-*/
+
+# Local tooling
+/compile_commands.json
+/.cache/
+CMakeUserPresets.json
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
