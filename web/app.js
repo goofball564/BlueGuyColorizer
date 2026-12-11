@@ -341,7 +341,11 @@ async function main() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
-  if (window.isSecureContext && navigator.clipboard?.write && window.ClipboardItem) {
+  // Some browsers have the API but can't put images on the clipboard (e.g.
+  // Firefox for Android); hide the button where the browser reports that.
+  const canCopyPng = window.isSecureContext && navigator.clipboard?.write && window.ClipboardItem &&
+    (typeof ClipboardItem.supports !== 'function' || ClipboardItem.supports('image/png'));
+  if (canCopyPng) {
     const label = copyBtn.textContent;
     let resetTimer = 0;
     const flash = (text) => {
