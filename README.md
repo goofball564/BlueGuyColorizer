@@ -55,8 +55,9 @@ python3 -m http.server 8000 --directory build-web
 
 ## Native tests
 
-Requires a C compiler, CMake, pkg-config and libspng (`pacman -S libspng`);
-the picker test also needs node (skipped if not found).
+Requires a C compiler, CMake and zlib; the picker test also needs node
+(skipped if not found). Both the native and web builds compile the vendored
+libspng in `third_party/libspng`, so no system libspng or pkg-config is needed.
 
 ```sh
 cmake -S . -B build
