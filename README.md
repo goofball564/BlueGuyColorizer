@@ -11,6 +11,9 @@ Drag the saturation/value square or the hue bar, or type a hex code
 **Export PNG** downloads the full-resolution 128×112 result as
 `<hex>Guy.png` (e.g. `1b97c0Guy.png`), encoded with libspng in C (never via the browser canvas,
 so values are exact).
+**Copy to Clipboard** puts those same PNG bytes on the clipboard so you can paste
+the image straight into a chat like Discord; it only appears where the browser
+supports copying images (a secure context, i.e. HTTPS or localhost).
 
 ## Layout
 

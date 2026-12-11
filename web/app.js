@@ -59,6 +59,7 @@ async function main() {
   const $ = (id) => document.getElementById(id);
   const previewCv = $('preview'), svCv = $('sv'), hueCv = $('hue');
   const swatch = $('swatch'), hexEl = $('hex'), exportBtn = $('export');
+  const copyBtn = $('copy');
 
   // Offscreen 1:1 copy of the recolored image.
   const img = document.createElement('canvas');
@@ -316,14 +317,21 @@ async function main() {
     }
   });
 
-  // ---- Export: full-resolution PNG encoded by libspng in C ----
-  exportBtn.addEventListener('click', () => {
+  // ---- Export / copy: full-resolution PNG encoded by libspng in C ----
+  // Both buttons use these exact bytes, never a canvas re-encode.
+  function pngBlob() {
     const { r, g, b } = state.rgb;
     const ptr = M._bg_png(r, g, b);
-    if (!ptr) return;
+    if (!ptr) return null;
     // Encoding may have grown memory: read through a fresh view.
     const bytes = M.HEAPU8.slice(ptr, ptr + M._bg_png_size());
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+    return new Blob([bytes], { type: 'image/png' });
+  }
+
+  exportBtn.addEventListener('click', () => {
+    const blob = pngBlob();
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = state.hex.slice(1).toLowerCase() + 'Guy.png';
@@ -332,6 +340,33 @@ async function main() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
+
+  if (window.isSecureContext && navigator.clipboard?.write && window.ClipboardItem) {
+    const label = copyBtn.textContent;
+    let resetTimer = 0;
+    const flash = (text) => {
+      copyBtn.textContent = text;
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => { copyBtn.textContent = label; }, 1500);
+    };
+    copyBtn.addEventListener('click', () => {
+      let write;
+      try {
+        const blob = pngBlob();
+        if (!blob) throw new Error('PNG encoding failed');
+        // Built synchronously in the click handler: Safari rejects a
+        // clipboard write that isn't tied to the user gesture.
+        write = navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      } catch (err) {
+        write = Promise.reject(err);
+      }
+      write.then(() => flash('Copied!'), (err) => {
+        console.error('Copy to clipboard failed:', err);
+        flash('Copy failed');
+      });
+    });
+    copyBtn.hidden = false;
+  }
 
   // Initial color: BlueGuy blue.
   setRgb({ r: 0x1b, g: 0x97, b: 0xc0 });

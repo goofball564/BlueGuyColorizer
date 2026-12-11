@@ -83,6 +83,16 @@ h1 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; }
 #export:active { background: var(--accent-active); }
 #export:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 
+/* Secondary action: outlined so Export PNG stays the primary button. */
+#copy {
+  height: 40px; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 6px;
+  cursor: pointer; background: transparent; color: var(--text);
+  font: 600 15px system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+#copy:hover { border-color: var(--accent-hover); color: var(--accent-hover); }
+#copy:active { border-color: var(--accent-active); color: var(--accent-active); }
+#copy:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+
 /* Narrow: everything stacks; the preview takes the remaining height
  * (it's absolutely positioned, so row 1 can shrink to nothing). */
 @media (max-width: 639px) {
@@ -91,12 +101,14 @@ h1 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; }
   #panel-picker { grid-column: 1; grid-row: 2; }
   #panel-controls { grid-column: 1; grid-row: 3; }
   #sv { height: calc(160px + 2 * var(--pad)); }
-  /* On very short screens shrink the SV square instead of pushing Export off
-   * the bottom. Everything else stacked here is ~229px tall (picker padding,
-   * title, gaps, hue bar, hex row, button); 96px more keeps a small preview.
-   * So the square shrinks below 160px once 100dvh < ~485px, down to 64px. */
+  /* On very short screens shrink the SV square instead of pushing the buttons
+   * off the bottom. Everything else stacked here is ~285px tall (picker
+   * padding, title, gaps, hue bar, hex row, Export + Copy buttons); 96px more
+   * keeps a small preview. So the square shrinks below 160px once
+   * 100dvh < ~541px, down to 64px. (Budgeted for the Copy button even where
+   * it's hidden; that only leaves the preview 56px more room.) */
   #sv {
-    height: calc(clamp(64px, 100dvh - 325px - env(safe-area-inset-bottom, 0px), 160px)
+    height: calc(clamp(64px, 100dvh - 381px - env(safe-area-inset-bottom, 0px), 160px)
                  + 2 * var(--pad));
   }
 }
