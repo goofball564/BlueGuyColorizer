@@ -132,7 +132,7 @@ void app_export(void)
     }
 
     char name[32];
-    snprintf(name, sizeof name, "blueguy_%02x%02x%02x.png", app.rgb.r, app.rgb.g, app.rgb.b);
+    snprintf(name, sizeof name, "%02x%02x%02xGuy.png", app.rgb.r, app.rgb.g, app.rgb.b);
     js_download(png, (int)size, name); /* JS copies the bytes before returning */
     free(png);
 }
