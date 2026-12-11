@@ -18,7 +18,15 @@ body { font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hi
   display: grid;
   grid-template-columns: 1fr 300px;
   grid-template-rows: auto 1fr;
+  /* dvh = the viewport actually visible right now (excludes a showing mobile
+   * toolbar); 100vh is the fallback for browsers without dvh. */
   height: 100vh;
+  height: 100dvh;
+  box-sizing: border-box;
+  /* viewport-fit=cover lets the page run under notches; keep content clear
+   * of them (all 0 on desktop). The bottom inset is handled by the controls
+   * panel so its background still reaches the screen edge. */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 }
 .panel { box-sizing: border-box; min-width: 0; min-height: 0; }
 
@@ -33,7 +41,7 @@ body { font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hi
   gap: 16px;
 }
 #panel-picker { grid-row: 1; padding: 24px 24px 16px; }
-#panel-controls { grid-row: 2; padding: 0 24px 24px; }
+#panel-controls { grid-row: 2; padding: 0 24px calc(24px + env(safe-area-inset-bottom, 0px)); }
 
 h1 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; }
 
@@ -75,11 +83,20 @@ h1 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; }
 #export:active { background: var(--accent-active); }
 #export:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 
-/* Narrow: everything stacks; the preview takes the remaining height. */
+/* Narrow: everything stacks; the preview takes the remaining height
+ * (it's absolutely positioned, so row 1 can shrink to nothing). */
 @media (max-width: 639px) {
   #app { grid-template-columns: 1fr; grid-template-rows: 1fr auto auto; }
   #panel-preview { grid-column: 1; grid-row: 1; }
   #panel-picker { grid-column: 1; grid-row: 2; }
   #panel-controls { grid-column: 1; grid-row: 3; }
   #sv { height: calc(160px + 2 * var(--pad)); }
+  /* On very short screens shrink the SV square instead of pushing Export off
+   * the bottom. Everything else stacked here is ~229px tall (picker padding,
+   * title, gaps, hue bar, hex row, button); 96px more keeps a small preview.
+   * So the square shrinks below 160px once 100dvh < ~485px, down to 64px. */
+  #sv {
+    height: calc(clamp(64px, 100dvh - 325px - env(safe-area-inset-bottom, 0px), 160px)
+                 + 2 * var(--pad));
+  }
 }
