@@ -1,14 +1,15 @@
 # BlueGuy Colorizer
 
 Recolors BlueGuy in real time with a color picker; exports the result as PNG.
-C11 + Emscripten, Clay layout, libspng for all PNG decode/encode.
+C11 + Emscripten for the coloring and PNG work (libspng); plain HTML/CSS and
+one small JS file for the UI.
 
 ## Usage
 
 Drag the saturation/value square or the hue bar, or type a hex code
 (`#RRGGBB`, `RRGGBB`, `#RGB`, `RGB`; Enter applies, Escape reverts).
 **Export PNG** downloads the full-resolution 128×112 result as
-`blueguy_<hex>.png`, encoded with libspng in C (never via the browser canvas,
+`<hex>Guy.png` (e.g. `3a7bd5Guy.png`), encoded with libspng in C (never via the browser canvas,
 so values are exact).
 
 ## Layout
@@ -16,15 +17,16 @@ so values are exact).
 ```
 assets/            BlueGuyGrayscale.png, BlueGuyEyes.png (embedded in the web build)
 src/colorize.c     coloring algorithm (pure C, no deps)
-src/picker.c       hex parsing, HSV <-> RGB (pure C, no deps)
 src/png_io.c       libspng decode (RGBA8, no gamma/ICC) and encode
-src/main.c         web entry: color state, pointer input, hex bridge, main loop
-src/ui.c           Clay layout + Canvas2D renderer (render commands -> glue.js)
-web/glue.js        all JS glue (linked via --js-library): drawing, measureText,
-                   pointer events, hex <input>
-web/index.html     page shell + hex input styling
-third_party/       vendored libspng v0.7.4 and Clay v0.14
-tests/             native tests; tests/reference holds Magick.NET outputs
+src/main.c         wasm interface: bg_colorize (fills the 128x112 RGBA buffer)
+                   and bg_png/bg_png_size (encoded PNG for a color); no UI state
+web/index.html     page; preview, picker and controls are separate top-level panels
+web/style.css      layout and theme
+web/app.js         color state (HSV + hex), hex parsing/HSV conversion, canvas
+                   drawing, pointer and hex-field input, export
+third_party/       vendored libspng v0.7.4
+tests/             test_colorize.c (native, vs tests/reference Magick.NET outputs)
+                   and test_picker.mjs (node, hex/HSV logic from web/app.js)
 ```
 
 ## Web build
@@ -38,8 +40,8 @@ emcmake cmake -S . -B build-web
 cmake --build build-web
 ```
 
-Output in `build-web/`: `index.html`, `blueguy.js`, `blueguy.wasm` (assets are
-embedded). libspng is vendored in `third_party/libspng` (v0.7.4); zlib comes
+Output in `build-web/`: `index.html`, `style.css`, `app.js`, plus the
+Emscripten-generated `blueguy.js` loader and `blueguy.wasm` (assets are embedded). libspng is vendored in `third_party/libspng` (v0.7.4); zlib comes
 from Emscripten's port (`-sUSE_ZLIB=1`).
 
 ### Serve locally
@@ -53,7 +55,8 @@ python3 -m http.server 8000 --directory build-web
 
 ## Native tests
 
-Requires a C compiler, CMake, pkg-config and libspng (`pacman -S libspng`).
+Requires a C compiler, CMake, pkg-config and libspng (`pacman -S libspng`);
+the picker test also needs node (skipped if not found).
 
 ```sh
 cmake -S . -B build
@@ -63,5 +66,5 @@ ctest --test-dir build --output-on-failure
 
 `test_colorize` recolors with white, red, green and magenta and requires every
 pixel (RGBA) to match `tests/reference/*.png` within ±1. It also checks that a
-PNG encode/decode round trip is lossless. `test_picker` covers hex parsing and
-HSV conversion.
+PNG encode/decode round trip is lossless. `tests/test_picker.mjs` covers hex
+parsing and HSV conversion in `web/app.js`.

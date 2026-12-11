@@ -7,8 +7,8 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# Pure C modules: no Emscripten/Clay deps, build natively and for web.
-add_library(colorize STATIC src/colorize.c src/picker.c)
+# Pure C coloring module: no Emscripten deps, builds natively and for web.
+add_library(colorize STATIC src/colorize.c)
 target_include_directories(colorize PUBLIC src)
 if(NOT MSVC)
   target_link_libraries(colorize PUBLIC m)
@@ -21,27 +21,33 @@ if(EMSCRIPTEN)
   target_compile_options(spng PRIVATE -sUSE_ZLIB=1)
   target_compile_definitions(spng PUBLIC SPNG_STATIC PRIVATE SPNG_DISABLE_OPT=1)
 
-  add_executable(blueguy src/main.c src/ui.c src/png_io.c)
+  add_executable(blueguy src/main.c src/png_io.c)
   set_target_properties(blueguy PROPERTIES SUFFIX ".js")
-  target_include_directories(blueguy PRIVATE third_party/clay)
   target_link_libraries(blueguy PRIVATE colorize spng)
 
-  set(GLUE ${CMAKE_SOURCE_DIR}/web/glue.js)
   target_link_options(blueguy PRIVATE
     -sUSE_ZLIB=1
     -sENVIRONMENT=web
     -sALLOW_MEMORY_GROWTH=1
-    --js-library ${GLUE}
+    -sMODULARIZE=1
+    -sEXPORT_NAME=BlueGuy
+    -sEXPORTED_RUNTIME_METHODS=HEAPU8
+    --no-entry
     --embed-file ${CMAKE_SOURCE_DIR}/assets@/assets)
-  set_property(TARGET blueguy APPEND PROPERTY LINK_DEPENDS
-    ${GLUE}
+
+  set(WEB_FILES
     ${CMAKE_SOURCE_DIR}/web/index.html
+    ${CMAKE_SOURCE_DIR}/web/style.css
+    ${CMAKE_SOURCE_DIR}/web/app.js)
+  set_property(TARGET blueguy APPEND PROPERTY LINK_DEPENDS
     ${CMAKE_SOURCE_DIR}/assets/BlueGuyGrayscale.png
     ${CMAKE_SOURCE_DIR}/assets/BlueGuyEyes.png)
 
-  add_custom_command(TARGET blueguy POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${CMAKE_SOURCE_DIR}/web/index.html $<TARGET_FILE_DIR:blueguy>/index.html)
+  # Static files are copied on every build (cheap; catches edits to them).
+  add_custom_target(web_files ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${WEB_FILES} ${CMAKE_BINARY_DIR}
+    DEPENDS ${WEB_FILES}
+    COMMENT "Copying web files")
 else()
   # ---- Native: reference test ----
   find_package(PkgConfig REQUIRED)
@@ -56,11 +62,14 @@ else()
   target_compile_definitions(test_colorize PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
   target_link_libraries(test_colorize PRIVATE colorize png_io)
 
-  add_executable(test_picker tests/test_picker.c)
-  target_compile_options(test_picker PRIVATE -Wall -Wextra)
-  target_link_libraries(test_picker PRIVATE colorize)
-
   enable_testing()
   add_test(NAME reference COMMAND test_colorize)
-  add_test(NAME picker COMMAND test_picker)
+
+  # Hex parsing / HSV logic lives in web/app.js; tested with plain node.
+  find_program(NODE node)
+  if(NODE)
+    add_test(NAME picker COMMAND ${NODE} ${CMAKE_SOURCE_DIR}/tests/test_picker.mjs)
+  else()
+    message(STATUS "node not found: skipping picker test")
+  endif()
 endif()
