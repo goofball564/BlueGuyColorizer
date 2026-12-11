@@ -14,13 +14,19 @@ if(NOT MSVC)
   target_link_libraries(colorize PUBLIC m)
 endif()
 
+# Vendored libspng (v0.7.4), used by both the web and native builds.
+add_library(spng STATIC third_party/libspng/spng.c)
+target_include_directories(spng PUBLIC third_party/libspng)
+target_compile_definitions(spng PUBLIC SPNG_STATIC PRIVATE SPNG_DISABLE_OPT=1)
+if(EMSCRIPTEN)
+  target_compile_options(spng PRIVATE -sUSE_ZLIB=1)
+else()
+  find_package(ZLIB REQUIRED)
+  target_link_libraries(spng PUBLIC ZLIB::ZLIB)
+endif()
+
 if(EMSCRIPTEN)
   # ---- Web: blueguy.js + blueguy.wasm + index.html ----
-  add_library(spng STATIC third_party/libspng/spng.c)
-  target_include_directories(spng PUBLIC third_party/libspng)
-  target_compile_options(spng PRIVATE -sUSE_ZLIB=1)
-  target_compile_definitions(spng PUBLIC SPNG_STATIC PRIVATE SPNG_DISABLE_OPT=1)
-
   add_executable(blueguy src/main.c src/png_io.c)
   set_target_properties(blueguy PROPERTIES SUFFIX ".js")
   target_link_libraries(blueguy PRIVATE colorize spng)
@@ -50,12 +56,9 @@ if(EMSCRIPTEN)
     COMMENT "Copying web files")
 else()
   # ---- Native: reference test ----
-  find_package(PkgConfig REQUIRED)
-  pkg_check_modules(SPNG REQUIRED IMPORTED_TARGET spng)
-
   add_library(png_io STATIC src/png_io.c)
   target_include_directories(png_io PUBLIC src)
-  target_link_libraries(png_io PUBLIC PkgConfig::SPNG)
+  target_link_libraries(png_io PUBLIC spng)
 
   add_executable(test_colorize tests/test_colorize.c)
   target_compile_options(test_colorize PRIVATE -Wall -Wextra)
