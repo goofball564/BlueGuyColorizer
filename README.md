@@ -9,7 +9,7 @@ one small JS file for the UI.
 Drag the saturation/value square or the hue bar, or type a hex code
 (`#RRGGBB`, `RRGGBB`, `#RGB`, `RGB`; Enter applies, Escape reverts).
 **Export PNG** downloads the full-resolution 128×112 result as
-`<hex>Guy.png` (e.g. `3a7bd5Guy.png`), encoded with libspng in C (never via the browser canvas,
+`<hex>Guy.png` (e.g. `1b97c0Guy.png`), encoded with libspng in C (never via the browser canvas,
 so values are exact).
 
 ## Layout
