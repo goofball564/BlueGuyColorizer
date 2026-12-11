@@ -334,5 +334,5 @@ async function main() {
   });
 
   // Initial color: BlueGuy blue.
-  setRgb({ r: 0x3a, g: 0x7b, b: 0xd5 });
+  setRgb({ r: 0x1b, g: 0x97, b: 0xc0 });
 }
