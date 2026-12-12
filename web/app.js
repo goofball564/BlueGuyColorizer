@@ -121,35 +121,20 @@ async function main() {
     }
   }
 
-  // Largest integer scale that fits (in device px), centered on a checkerboard.
-  let checker = null, checkerCell = 0;
+  // Largest integer scale that fits (in device px)
   function drawPreview() {
     const ctx = previewCv.getContext('2d');
     const cw = previewCv.width, ch = previewCv.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
+    
     let s = Math.min(cw / W, ch / H);
     if (s >= 1) s = Math.floor(s);
     if (s <= 0) return;
+    
     const iw = Math.round(W * s), ih = Math.round(H * s);
     const ix = Math.round((cw - iw) / 2), iy = Math.round((ch - ih) / 2);
 
-    const cell = Math.max(1, Math.round(8 * devicePixelRatio));
-    if (cell !== checkerCell) {
-      const t = document.createElement('canvas');
-      t.width = t.height = cell * 2;
-      const c = t.getContext('2d');
-      c.fillStyle = '#f0f0f0';
-      c.fillRect(0, 0, cell * 2, cell * 2);
-      c.fillStyle = '#c8c8c8';
-      c.fillRect(cell, 0, cell, cell);
-      c.fillRect(0, cell, cell, cell);
-      checker = ctx.createPattern(t, 'repeat');
-      checkerCell = cell;
-    }
-    ctx.setTransform(1, 0, 0, 1, ix, iy); // anchor the pattern at the corner
-    ctx.fillStyle = checker;
-    ctx.fillRect(0, 0, iw, ih);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, ix, iy, iw, ih);
