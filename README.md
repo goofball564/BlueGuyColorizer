@@ -15,6 +15,19 @@ so values are exact).
 the image straight into a chat like Discord; it only appears where the browser
 supports copying images (a secure context, i.e. HTTPS or localhost).
 
+### Screensaver
+
+**Screensaver** opens a fullscreen overlay on the same page: BlueGuy bounces
+DVD-style around a black screen (45° diagonal, 150 CSS px/s) and changes to a
+new vivid color on every wall bounce, colored by the same `bg_colorize` as the
+preview. He starts in the current color and is drawn at a whole-number
+device-pixel scale, about 1/5 of the screen's shorter side. While windowed (after
+Esc, or where fullscreen is refused or unsupported, e.g. iPhone Safari),
+**Fullscreen** and **Exit** buttons show in the corner; in fullscreen they're
+hidden. On **Exit**, the colorizer adopts the screensaver's last color.
+The motion and color logic is copied from
+[emote-screensaver](https://github.com/goofball564/emote-screensaver) (MIT).
+
 ## Layout
 
 ```
@@ -23,13 +36,20 @@ src/colorize.c     coloring algorithm (pure C, no deps)
 src/png_io.c       libspng decode (RGBA8, no gamma/ICC) and encode
 src/main.c         wasm interface: bg_colorize (fills the 128x112 RGBA buffer)
                    and bg_png/bg_png_size (encoded PNG for a color); no UI state
+src/screensaver/   rng, physics, color: copied from emote-screensaver (see the
+                   header comments); saver: screensaver state (motion + color)
+src/screensaver_wasm.c  wasm interface for the screensaver (bg_ss_*)
 web/index.html     page; preview, picker and controls are separate top-level panels
 web/style.css      layout and theme
 web/app.js         color state (HSV + hex), hex parsing/HSV conversion, canvas
                    drawing, pointer and hex-field input, export
+web/screensaver.js screensaver overlay: rAF loop, drawing, fullscreen, scale
 third_party/       vendored libspng v0.7.4
-tests/             test_colorize.c (native, vs tests/reference Magick.NET outputs)
-                   and test_picker.mjs (node, hex/HSV logic from web/app.js)
+tests/             test_colorize.c (native, vs tests/reference Magick.NET outputs),
+                   test_picker.mjs (node, hex/HSV logic from web/app.js) and
+                   test_screensaver.mjs (node, scale/bounds helpers)
+tests/screensaver/ test_physics.c, test_color.c, test_util.h (ported from
+                   emote-screensaver) and test_saver.c
 ```
 
 ## Web build
@@ -43,7 +63,7 @@ emcmake cmake -S . -B build-web
 cmake --build build-web
 ```
 
-Output in `build-web/`: `index.html`, `style.css`, `app.js`, plus the
+Output in `build-web/`: `index.html`, `style.css`, `app.js`, `screensaver.js`, plus the
 Emscripten-generated `blueguy.js` loader and `blueguy.wasm` (assets are embedded). libspng is vendored in `third_party/libspng` (v0.7.4); zlib comes
 from Emscripten's port (`-sUSE_ZLIB=1`).
 
@@ -71,4 +91,6 @@ ctest --test-dir build --output-on-failure
 `test_colorize` recolors with white, red, green and magenta and requires every
 pixel (RGBA) to match `tests/reference/*.png` within ±1. It also checks that a
 PNG encode/decode round trip is lossless. `tests/test_picker.mjs` covers hex
-parsing and HSV conversion in `web/app.js`.
+parsing and HSV conversion in `web/app.js`. `physics`, `color` and `saver`
+test the screensaver's C modules, and `tests/test_screensaver.mjs` the pure
+helpers in `web/screensaver.js` (scale choice, visible bounds, draw rect).

@@ -1,6 +1,8 @@
 // BlueGuy Colorizer UI. Owns the current color; the wasm module (blueguy.js,
 // built from src/main.c) only turns a color into pixels or PNG bytes.
 
+import { createScreensaver } from './screensaver.js';
+
 // ---- Pure color helpers (also used by tests/test_picker.mjs) -------------
 
 // "#RRGGBB", "RRGGBB", "#RGB", "RGB"; case-insensitive, surrounding
@@ -59,7 +61,7 @@ async function main() {
   const $ = (id) => document.getElementById(id);
   const previewCv = $('preview'), svCv = $('sv'), hueCv = $('hue');
   const swatch = $('swatch'), hexEl = $('hex'), exportBtn = $('export');
-  const copyBtn = $('copy');
+  const copyBtn = $('copy'), screensaverBtn = $('screensaver-open');
 
   // Offscreen 1:1 copy of the recolored image.
   const img = document.createElement('canvas');
@@ -354,6 +356,20 @@ async function main() {
     });
     copyBtn.hidden = false;
   }
+
+  // ---- Screensaver: starts in the current color; on exit the colorizer
+  // adopts its last color, as if that hex had been typed. ----
+  const screensaver = createScreensaver({
+    M, outPtr, W, H,
+    onExit: (rgb) => {
+      setRgb(rgb);
+      // The screensaver overwrote bg_colorize's buffer: recolor even if the
+      // color is unchanged.
+      colorDirty = viewDirty = true;
+      requestRedraw();
+    },
+  });
+  screensaverBtn.addEventListener('click', () => screensaver.open(state.rgb, state.hsv.h));
 
   // Initial color: BlueGuy blue.
   setRgb({ r: 0x1b, g: 0x97, b: 0xc0 });
