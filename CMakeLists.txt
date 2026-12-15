@@ -14,6 +14,17 @@ if(NOT MSVC)
   target_link_libraries(colorize PUBLIC m)
 endif()
 
+# Screensaver motion/color (copied from emote-screensaver) + state. Pure C.
+add_library(screensaver STATIC
+  src/screensaver/rng.c
+  src/screensaver/physics.c
+  src/screensaver/color.c
+  src/screensaver/saver.c)
+target_include_directories(screensaver PUBLIC src/screensaver)
+if(NOT MSVC)
+  target_link_libraries(screensaver PUBLIC m)
+endif()
+
 # Vendored libspng (v0.7.4), used by both the web and native builds.
 add_library(spng STATIC third_party/libspng/spng.c)
 target_include_directories(spng PUBLIC third_party/libspng)
@@ -27,9 +38,9 @@ endif()
 
 if(EMSCRIPTEN)
   # ---- Web: blueguy.js + blueguy.wasm + index.html ----
-  add_executable(blueguy src/main.c src/png_io.c)
+  add_executable(blueguy src/main.c src/png_io.c src/screensaver_wasm.c)
   set_target_properties(blueguy PROPERTIES SUFFIX ".js")
-  target_link_libraries(blueguy PRIVATE colorize spng)
+  target_link_libraries(blueguy PRIVATE colorize spng screensaver)
 
   target_link_options(blueguy PRIVATE
     -sUSE_ZLIB=1
@@ -44,7 +55,8 @@ if(EMSCRIPTEN)
   set(WEB_FILES
     ${CMAKE_SOURCE_DIR}/web/index.html
     ${CMAKE_SOURCE_DIR}/web/style.css
-    ${CMAKE_SOURCE_DIR}/web/app.js)
+    ${CMAKE_SOURCE_DIR}/web/app.js
+    ${CMAKE_SOURCE_DIR}/web/screensaver.js)
   set_property(TARGET blueguy APPEND PROPERTY LINK_DEPENDS
     ${CMAKE_SOURCE_DIR}/assets/BlueGuyGrayscale.png
     ${CMAKE_SOURCE_DIR}/assets/BlueGuyEyes.png)
@@ -55,7 +67,7 @@ if(EMSCRIPTEN)
     DEPENDS ${WEB_FILES}
     COMMENT "Copying web files")
 else()
-  # ---- Native: reference test ----
+  # ---- Native: reference and screensaver tests ----
   add_library(png_io STATIC src/png_io.c)
   target_include_directories(png_io PUBLIC src)
   target_link_libraries(png_io PUBLIC spng)
@@ -68,10 +80,19 @@ else()
   enable_testing()
   add_test(NAME reference COMMAND test_colorize)
 
+  # Screensaver C modules: tests ported from emote-screensaver, plus saver.
+  foreach(name physics color saver)
+    add_executable(test_${name} tests/screensaver/test_${name}.c)
+    target_compile_options(test_${name} PRIVATE -Wall -Wextra)
+    target_link_libraries(test_${name} PRIVATE screensaver)
+    add_test(NAME ${name} COMMAND test_${name})
+  endforeach()
+
   # Hex parsing / HSV logic lives in web/app.js; tested with plain node.
   find_program(NODE node)
   if(NODE)
     add_test(NAME picker COMMAND ${NODE} ${CMAKE_SOURCE_DIR}/tests/test_picker.mjs)
+    add_test(NAME screensaver_js COMMAND ${NODE} ${CMAKE_SOURCE_DIR}/tests/test_screensaver.mjs)
   else()
     message(STATUS "node not found: skipping picker test")
   endif()

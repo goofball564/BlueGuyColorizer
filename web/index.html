@@ -29,8 +29,19 @@
     <button id="export" type="button">Export PNG</button>
     <!-- Shown by app.js only where the async clipboard can take images. -->
     <button id="copy" type="button" hidden>Copy to Clipboard</button>
+    <button id="screensaver-open" type="button">Screensaver</button>
   </section>
 </main>
+
+<!-- Screensaver overlay (web/screensaver.js). Controls show only when not
+     fullscreen. -->
+<div id="screensaver" hidden>
+  <canvas id="ss-canvas" aria-label="Screensaver"></canvas>
+  <div id="ss-controls" hidden>
+    <button id="ss-fullscreen" type="button">Fullscreen</button>
+    <button id="ss-exit" type="button">Exit</button>
+  </div>
+</div>
 <script src="blueguy.js"></script>
 <script type="module" src="app.js"></script>
 </body>
