@@ -328,9 +328,13 @@ async function main() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
+  // I've decided mobile users don't get the copy button
+  const agentDetails = navigator.userAgent;
+  const isMobile = /Android|Mobi|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(agentDetails);
+
   // ClipboardItem.supports() always returns true for PNGs.
   const canCopyPng = window.isSecureContext && navigator.clipboard?.write && window.ClipboardItem;
-  if (canCopyPng) {
+  if (canCopyPng && !isMobile) {
     const label = copyBtn.textContent;
     let resetTimer = 0;
     const flash = (text) => {
