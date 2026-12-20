@@ -102,13 +102,25 @@ h1 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; }
 }
 #screensaver[hidden] { display: none; }
 #ss-canvas { display: block; width: 100%; height: 100%; }
-/* Windowed only (hidden by screensaver.js while fullscreen). */
+/* Fullscreen + Exit windowed, Exit only in fullscreen (`hidden` set by
+ * screensaver.js). After a few idle seconds screensaver.js adds .ss-idle:
+ * the cursor hides and the controls fade out, then become unclickable and
+ * untabbable (visibility: hidden once the fade ends). */
 #ss-controls {
   position: absolute; display: flex; gap: 8px;
   top: calc(16px + env(safe-area-inset-top, 0px));
   right: calc(16px + env(safe-area-inset-right, 0px));
+  transition: opacity 200ms ease, visibility 0s linear 0s;
 }
 #ss-controls[hidden], #ss-controls [hidden] { display: none; }
+#screensaver.ss-idle, #screensaver.ss-idle * { cursor: none; }
+#screensaver.ss-idle #ss-controls {
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  #ss-controls, #screensaver.ss-idle #ss-controls { transition: none; }
+}
 #ss-controls button {
   height: 36px; padding: 0 14px; box-sizing: border-box; cursor: pointer;
   border: 1px solid var(--edge); border-radius: 6px;

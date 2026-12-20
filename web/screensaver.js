@@ -43,6 +43,46 @@ export function spriteRect(x, y, kx, ky, scale, imgW, imgH) {
   return { x: Math.round(x * kx), y: Math.round(y * ky), w: imgW * scale, h: imgH * scale };
 }
 
+// How long the pointer/keyboard must be still before the cursor and the
+// controls hide.
+export const SS_IDLE_MS = 3000;
+
+// What the overlay shows, from actual state. controls: #ss-controls present
+// (not while closed or while a fullscreen request is pending);
+// fullscreenBtn/exitBtn: the button applies in this state (Fullscreen only
+// windowed, where supported); idle: cursor hidden and controls faded out.
+export function controlsView({ open, fullscreen, fsPending, fsEnabled, idle }) {
+  return {
+    controls: open && !fsPending,
+    fullscreenBtn: fsEnabled && !fullscreen,
+    exitBtn: true,
+    idle: open && idle,
+  };
+}
+
+// Shared idle timer. poke(): activity; not idle, restart the delay.
+// release(): hover/focus ended; restart the delay. stop(): clear, not idle.
+// When the delay runs out while isHeld() (pointer over or keyboard focus in
+// the controls) it waits another delay instead, so a missed leave event can't
+// keep the controls up forever. onChange(idle) runs when idle flips.
+export function createIdleTimer({ delay, isHeld, onChange,
+                                  setTimer = setTimeout, clearTimer = clearTimeout }) {
+  let id = 0, idle = false;
+  const set = (v) => { if (idle !== v) { idle = v; onChange(v); } };
+  const arm = () => { if (id) clearTimer(id); id = setTimer(fire, delay); };
+  function fire() {
+    id = 0;
+    if (isHeld()) arm();
+    else set(true);
+  }
+  return {
+    poke() { set(false); arm(); },
+    release() { if (!idle) arm(); },
+    stop() { if (id) clearTimer(id); id = 0; set(false); },
+    get idle() { return idle; },
+  };
+}
+
 // ---- Overlay --------------------------------------------------------------
 
 // Call once. M: the wasm module; outPtr/W/H: bg_colorize's buffer and size;
@@ -69,13 +109,43 @@ export function createScreensaver({ M, outPtr, W, H, onExit }) {
   let box = null;        // visible pixels in image px (same for every color)
   let cssW = 0, cssH = 0, fbW = 0, fbH = 0, scale = 1;
 
+  let hovering = false;  // a mouse/pen pointer is over #ss-controls
+  let lastPos = null;    // last mouse screen position (null: unknown)
+  let swallowClick = false; // the press that revealed the controls: eat its click
+
   const kx = () => fbW / cssW, ky = () => fbH / cssH;
 
-  // Exit/Fullscreen show only while open and not fullscreen. Driven by
-  // document.fullscreenElement, never by what a button meant to do.
+  // Held: the pointer is over the controls or a button has keyboard focus
+  // (:focus-visible; a mouse click also focuses a button, which shouldn't
+  // pin the controls).
+  const held = () => hovering || !!controls.querySelector(':focus-visible');
+  const idle = createIdleTimer({
+    delay: SS_IDLE_MS,
+    isHeld: held,
+    onChange: (v) => {
+      // A button focused by a click shouldn't keep focus while invisible.
+      if (v && controls.contains(document.activeElement)) document.activeElement.blur();
+      syncControls();
+    },
+  });
+
+  // While open: Fullscreen + Exit windowed, Exit only in fullscreen, nothing
+  // while a fullscreen request is pending; all of it (and the cursor) fades
+  // out after SS_IDLE_MS idle. Driven by document.fullscreenElement, fsPending
+  // and the idle timer, never by what a button meant to do. `hidden` = the
+  // control doesn't apply; the ss-idle class = idle-hidden (style.css).
   function syncControls() {
-    controls.hidden = !isOpen || document.fullscreenElement === overlay || fsPending;
-    fsBtn.hidden = !document.fullscreenEnabled;
+    const v = controlsView({
+      open: isOpen,
+      fullscreen: document.fullscreenElement === overlay,
+      fsPending,
+      fsEnabled: document.fullscreenEnabled,
+      idle: idle.idle,
+    });
+    controls.hidden = !v.controls;
+    fsBtn.hidden = !v.fullscreenBtn;
+    exitBtn.hidden = !v.exitBtn;
+    overlay.classList.toggle('ss-idle', v.idle);
   }
 
   function requestFullscreen() {
@@ -184,8 +254,52 @@ export function createScreensaver({ M, outPtr, W, H, onExit }) {
   // ---- Listeners (attached once; open/exit only change state) ----
   document.addEventListener('fullscreenchange', () => {
     fsPending = false;
+    if (isOpen) idle.poke(); // show what now applies (Exit only / both)
     syncControls();
   });
+
+  // Activity. Mouse/pen moves count only if the screen position changed:
+  // browsers fire stray moves when an element appears or fullscreen changes,
+  // and clientX/Y shift with fullscreen while screenX/Y don't. The first move
+  // after open only sets the baseline.
+  overlay.addEventListener('pointermove', (e) => {
+    if (!isOpen || e.pointerType === 'touch') return;
+    const moved = lastPos !== null && (e.screenX !== lastPos.x || e.screenY !== lastPos.y);
+    lastPos = { x: e.screenX, y: e.screenY };
+    if (moved) idle.poke();
+  });
+  // Taps and clicks. A press that reveals the controls only reveals them:
+  // the click that follows is swallowed. (A tap's click is hit-tested after
+  // the finger lifts, when the controls are already clickable, so
+  // pointer-events: none alone doesn't stop it.)
+  overlay.addEventListener('pointerdown', () => {
+    if (!isOpen) return;
+    swallowClick = idle.idle;
+    idle.poke();
+  });
+  overlay.addEventListener('click', (e) => {
+    if (!swallowClick) return;
+    swallowClick = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  // Keys: runs before Tab moves focus, so the first Tab can reach Exit.
+  document.addEventListener('keydown', () => {
+    if (!isOpen) return;
+    swallowClick = false; // never eat a keyboard-activated click
+    idle.poke();
+  });
+  // Hover holds the controls (mouse/pen only; touch "enters" on every tap).
+  controls.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'touch') hovering = true;
+  });
+  controls.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'touch' || !hovering) return;
+    hovering = false;
+    idle.release();
+  });
+  controls.addEventListener('focusout', () => idle.release());
+
   fsBtn.addEventListener('click', requestFullscreen);
   exitBtn.addEventListener('click', () => {
     if (!isOpen) return;
@@ -196,6 +310,10 @@ export function createScreensaver({ M, outPtr, W, H, onExit }) {
     if (document.fullscreenElement)
       document.exitFullscreen().catch((err) => console.error('Screensaver: exit fullscreen failed:', err));
     overlay.hidden = true;
+    hovering = false;
+    lastPos = null;
+    swallowClick = false;
+    idle.stop(); // calls syncControls if it was idle
     syncControls();
     onExit({ ...rgb });
   });
@@ -208,6 +326,10 @@ export function createScreensaver({ M, outPtr, W, H, onExit }) {
     start = { rgb: { ...c }, hue };
     colorize(start.rgb);
     overlay.hidden = false;
+    hovering = false;
+    lastPos = null;
+    swallowClick = false;
+    idle.poke(); // controls show on open, hide after SS_IDLE_MS
     syncControls();
     requestFullscreen(); // same click handler as the Screensaver button
     rafId = requestAnimationFrame(frame);
