@@ -1,6 +1,7 @@
 // Unit tests for the pure helpers in web/screensaver.js.
 // Run: node tests/test_screensaver.mjs  (no dependencies)
-import { chooseScale, alphaBBox, cssBox, spriteRect } from '../web/screensaver.js';
+import { chooseScale, alphaBBox, cssBox, spriteRect, controlsView, createIdleTimer, SS_IDLE_MS }
+  from '../web/screensaver.js';
 
 let failures = 0;
 const check = (cond, msg) => {
@@ -70,6 +71,88 @@ for (const [cssW, cssH, fbW, fbH] of [[1280, 720, 1280, 720], [1280, 720, 2560, 
     }
   }
 }
+
+// controlsView: which controls apply, and idle only while open.
+const view = (o) => JSON.stringify(controlsView({ open: true, fullscreen: false, fsPending: false,
+                                                  fsEnabled: true, idle: false, ...o }));
+const want = (controls, fullscreenBtn, exitBtn, idle) =>
+  JSON.stringify({ controls, fullscreenBtn, exitBtn, idle });
+const views = [
+  [{}, want(true, true, true, false)],                           // windowed: both
+  [{ fullscreen: true }, want(true, false, true, false)],        // fullscreen: Exit only
+  [{ fsEnabled: false }, want(true, false, true, false)],        // no fullscreen support
+  [{ fsPending: true }, want(false, true, true, false)],         // request pending: none
+  [{ idle: true }, want(true, true, true, true)],
+  [{ fullscreen: true, idle: true }, want(true, false, true, true)],
+  [{ open: false }, want(false, true, true, false)],             // closed
+  [{ open: false, idle: true }, want(false, true, true, false)], // never idle while closed
+];
+for (const [o, w] of views) check(view(o) === w, `controlsView ${JSON.stringify(o)} = ${view(o)}, want ${w}`);
+
+// createIdleTimer with a fake clock.
+check(SS_IDLE_MS === 3000, `SS_IDLE_MS = ${SS_IDLE_MS}`);
+function fakeTimer() {
+  let now = 0, next = 1;
+  const timers = new Map();
+  const state = { held: false, changes: [] };
+  const t = createIdleTimer({
+    delay: 3000,
+    isHeld: () => state.held,
+    onChange: (v) => state.changes.push(v),
+    setTimer: (fn, ms) => { timers.set(next, { fn, at: now + ms }); return next++; },
+    clearTimer: (id) => timers.delete(id),
+  });
+  state.t = t;
+  state.pending = () => timers.size;
+  state.advance = (ms) => {
+    const end = now + ms;
+    for (;;) {
+      let first = null;
+      for (const [id, e] of timers) if (e.at <= end && (!first || e.at < first[1].at)) first = [id, e];
+      if (!first) break;
+      timers.delete(first[0]);
+      now = first[1].at;
+      first[1].fn();
+    }
+    now = end;
+  };
+  return state;
+}
+let f = fakeTimer();
+f.t.poke();
+f.advance(2999);
+check(!f.t.idle, 'idle: not idle before the delay');
+f.advance(1);
+check(f.t.idle && f.changes.join() === 'true', `idle: idle at the delay (${f.changes})`);
+f.t.poke();
+check(!f.t.idle && f.changes.join() === 'true,false', `idle: poke shows (${f.changes})`);
+f.advance(2000); f.t.poke(); f.advance(2000);
+check(!f.t.idle, 'idle: poke restarts the delay');
+f.advance(1000);
+check(f.t.idle, 'idle: idle 3s after the last poke');
+check(f.pending() === 0, 'idle: no timer left once idle');
+
+f = fakeTimer();
+f.t.poke();
+f.held = true;
+f.advance(10000);
+check(!f.t.idle, 'idle: held never goes idle');
+f.held = false;
+f.advance(1000); f.t.release();
+f.advance(2999);
+check(!f.t.idle, 'idle: release restarts the delay');
+f.advance(1);
+check(f.t.idle, 'idle: idle 3s after release');
+f.t.release();
+check(f.t.idle && f.pending() === 0, 'idle: release while idle does nothing');
+
+f = fakeTimer();
+f.t.poke(); f.advance(3000); f.t.stop();
+check(!f.t.idle && f.pending() === 0 && f.changes.join() === 'true,false', `idle: stop clears (${f.changes})`);
+f.t.poke(); f.t.stop(); f.advance(5000);
+check(!f.t.idle && f.pending() === 0, 'idle: stop cancels the timer');
+f.t.poke(); f.advance(3000);
+check(f.t.idle, 'idle: works again after stop');
 
 console.log(failures ? `${failures} FAILED` : 'ALL PASSED');
 process.exit(failures ? 1 : 0);

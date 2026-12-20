@@ -33,8 +33,9 @@
   </section>
 </main>
 
-<!-- Screensaver overlay (web/screensaver.js). Controls show only when not
-     fullscreen. -->
+<!-- Screensaver overlay (web/screensaver.js). Controls: Fullscreen + Exit
+     windowed, Exit only in fullscreen; they and the cursor hide after a few
+     idle seconds and come back on mouse movement, a tap or a key. -->
 <div id="screensaver" hidden>
   <canvas id="ss-canvas" aria-label="Screensaver"></canvas>
   <div id="ss-controls" hidden>

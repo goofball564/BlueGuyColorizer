@@ -21,10 +21,13 @@ supports copying images (a secure context, i.e. HTTPS or localhost).
 DVD-style around a black screen (45° diagonal, 150 CSS px/s) and changes to a
 new vivid color on every wall bounce, colored by the same `bg_colorize` as the
 preview. He starts in the current color and is drawn at a whole-number
-device-pixel scale, about 1/5 of the screen's shorter side. While windowed (after
-Esc, or where fullscreen is refused or unsupported, e.g. iPhone Safari),
-**Fullscreen** and **Exit** buttons show in the corner; in fullscreen they're
-hidden. On **Exit**, the colorizer adopts the screensaver's last color.
+device-pixel scale, about 1/5 of the screen's shorter side. Controls sit in the
+corner: **Fullscreen** and **Exit** while windowed (after Esc, or where
+fullscreen is refused or unsupported, e.g. iPhone Safari), **Exit** only in
+fullscreen. Like a video player, the cursor and the controls hide after 3 s
+without mouse movement and come back when the mouse moves, on a click or tap
+(a tap only reveals them, it doesn't press a hidden button) or on a key press;
+they stay while hovered or keyboard-focused. On **Exit**, the colorizer adopts the screensaver's last color.
 The motion and color logic is copied from
 [emote-screensaver](https://github.com/goofball564/emote-screensaver) (MIT).
 
@@ -47,7 +50,8 @@ web/screensaver.js screensaver overlay: rAF loop, drawing, fullscreen, scale
 third_party/       vendored libspng v0.7.4
 tests/             test_colorize.c (native, vs tests/reference Magick.NET outputs),
                    test_picker.mjs (node, hex/HSV logic from web/app.js) and
-                   test_screensaver.mjs (node, scale/bounds helpers)
+                   test_screensaver.mjs (node, scale/bounds helpers,
+                   control visibility and idle timer)
 tests/screensaver/ test_physics.c, test_color.c, test_util.h (ported from
                    emote-screensaver) and test_saver.c
 ```
@@ -93,4 +97,5 @@ pixel (RGBA) to match `tests/reference/*.png` within ±1. It also checks that a
 PNG encode/decode round trip is lossless. `tests/test_picker.mjs` covers hex
 parsing and HSV conversion in `web/app.js`. `physics`, `color` and `saver`
 test the screensaver's C modules, and `tests/test_screensaver.mjs` the pure
-helpers in `web/screensaver.js` (scale choice, visible bounds, draw rect).
+helpers in `web/screensaver.js` (scale choice, visible bounds, draw rect,
+control visibility, idle timer).
